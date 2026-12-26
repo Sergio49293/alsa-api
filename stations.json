@@ -1,0 +1,7 @@
+{
+  "caceres":  {"id": "337",  "nombre": "Cáceres"},
+  "moraleja": {"id": "1370", "nombre": "Moraleja"},
+  "merida":   {"id": "630",  "nombre": "Mérida"},
+  "madrid":   {"id": "90155", "nombre": "Madrid"},
+  "granada":  {"id": "99084", "nombre": "Granada"}
+}

@@ -1,0 +1,36 @@
+# Local secrets and personal information
+.env
+.env.*
+!.env.example
+data/*
+!data/.gitkeep
+*.env
+personal-data.json
+datos.json
+session.json
+sesion.json
+purchases.json
+compras.json
+tickets.json
+billetes.json
+*.log
+traffic.jsonl
+trafico.jsonl
+captures/*
+!captures/.gitkeep
+*.har
+
+# Python and editor artifacts
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.vscode/
+.idea/
+.pytest_cache/
+.coverage
+
+# Explicitly private local notes/scripts
+TRASPASO.md
+.local-transfer-notes.md
+vigilar.sh

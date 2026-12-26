@@ -1,0 +1,3 @@
+{"journeys":[
+ {"index":0,"departureTime":"13:30","arrivalTime":"14:35","transfersNumber":0,"canBeSold":"V","fares":[{"index":0,"fareName":"Básica","price":5.5}]},
+ {"index":1,"departureTime":"18:15","arrivalTime":"19:20","transfersNumber":0,"canBeSold":"F","warning":"No hay plazas disponibles.","fares":[{"index":0,"fareName":"Básica","price":5.5}]}]}

@@ -1,0 +1,12 @@
+{
+  "nombre": "RELLENA",
+  "apellidos": "RELLENA",
+  "documento": "RELLENA (DNI)",
+  "email": "RELLENA",
+  "telefono": "RELLENA (9 digitos)",
+  "descuento": {
+    "type": "52",
+    "accumulative": "N",
+    "percentage": 100
+  }
+}
