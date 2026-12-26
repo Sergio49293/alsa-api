@@ -41,7 +41,6 @@ python -m cli login --terminal
 python -m cli billetes
 python -m cli chat
 python -m cli vigilar caceres merida 30/11/2026 18:15
-python -m cli sondeo
 ```
 
 The `vigilar` command buys automatically when a seat appears unless `--no-comprar` is supplied. Review the code and local configuration before enabling automatic purchase monitoring.
