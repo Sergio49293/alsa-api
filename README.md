@@ -38,12 +38,15 @@ Edit `data/personal-data.json` locally with passenger details. Never commit it. 
 python -m cli doctor
 python -m cli login
 python -m cli login --terminal
-python -m cli billetes
+python -m cli tickets
 python -m cli chat
-python -m cli vigilar caceres merida 30/11/2026 18:15
+python -m cli monitor caceres merida 30/11/2026 18:15 --no-buy
+python -m cli probe --origin caceres --destination merida
 ```
 
-The `vigilar` command buys automatically when a seat appears unless `--no-comprar` is supplied. Review the code and local configuration before enabling automatic purchase monitoring.
+The `monitor` command buys automatically when a seat appears unless `--no-buy` is supplied. Use `--buy` to make that intent explicit, and review the code and local configuration before enabling automatic purchase monitoring. Its interval can be set with `--interval-minutes` or `--interval-seconds`; `--guest` allows guest purchases without a signed-in Alsa session.
+
+The `probe` command accepts `--origin`, `--destination`, `--date`, `--checks`, and `--levels` options to measure Alsa's request rate limit without a signed-in session.
 
 ## Tests
 

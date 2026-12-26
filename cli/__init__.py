@@ -14,33 +14,33 @@ from errors import AlsaError
 
 
 def _parser():
-    p = argparse.ArgumentParser(prog="python -m cli", description="Alsa: consultar, comprar y anular billetes.")
+    p = argparse.ArgumentParser(prog="python -m cli", description="Search Alsa journeys and manage tickets.")
     sub = p.add_subparsers(dest="cmd", required=True)
-    c = sub.add_parser("chat", help="chat con un modelo y herramientas de Alsa")
-    c.add_argument("--visible", action="store_true", help="mostrar la ventana del navegador")
-    login = sub.add_parser("login", help="iniciar sesion en Alsa")
+    c = sub.add_parser("chat", help="chat with an AI model and Alsa tools")
+    c.add_argument("--visible", action="store_true", help="show the browser window")
+    login = sub.add_parser("login", help="sign in to Alsa")
     login.add_argument("--terminal", action="store_true",
-                       help="usar el formulario de terminal en lugar de abrir Chromium")
-    sub.add_parser("billetes", help="listar los proximos billetes de tu cuenta")
-    v = sub.add_parser("vigilar", help="vigilar un viaje y comprarlo cuando haya plaza")
-    v.add_argument("origen")
-    v.add_argument("destino")
-    v.add_argument("fecha", help="dd/mm/aaaa")
-    v.add_argument("horas", help="13:30 | 13:30,18:15 | 12:00-15:00")
-    v.add_argument("--comprar", dest="comprar", action=argparse.BooleanOptionalAction,
-                   default=True, help="comprar automaticamente (por defecto; usa --no-comprar para solo avisar)")
-    v.add_argument("--cada", type=float, default=2, help="minutos entre comprobaciones (minimo 2)")
-    v.add_argument("--cada-seg", type=int, default=None, dest="cada_seg",
-                   help="segundos entre comprobaciones (minimo 30); sustituye a --cada")
-    v.add_argument("--invitado", action="store_true", help="permitir comprar sin sesion iniciada")
-    v.add_argument("--visible", action="store_true")
-    s = sub.add_parser("sondeo", help="medir, sin sesion, a que ritmo limita Alsa")
-    s.add_argument("--origen", default="caceres")
-    s.add_argument("--destino", default="merida")
-    s.add_argument("--fecha", default=(date.today() + timedelta(days=7)).strftime("%d/%m/%Y"))
+                       help="use the terminal form instead of opening Chromium")
+    sub.add_parser("tickets", help="list the upcoming tickets in your account")
+    v = sub.add_parser("monitor", help="monitor a journey and buy a ticket when a seat is available")
+    v.add_argument("origin")
+    v.add_argument("destination")
+    v.add_argument("date", help="dd/mm/yyyy")
+    v.add_argument("hours", help="13:30 | 13:30,18:15 | 12:00-15:00")
+    v.add_argument("--buy", action=argparse.BooleanOptionalAction,
+                   default=True, help="buy automatically (default; use --no-buy to only send alerts)")
+    v.add_argument("--interval-minutes", type=float, default=2, help="minutes between checks (minimum 2)")
+    v.add_argument("--interval-seconds", type=int, default=None,
+                   help="seconds between checks (minimum 30); overrides --interval-minutes")
+    v.add_argument("--guest", action="store_true", help="allow buying without a signed-in session")
+    v.add_argument("--visible", action="store_true", help="show the browser window")
+    s = sub.add_parser("probe", help="measure Alsa's request rate limit without a signed-in session")
+    s.add_argument("--origin", default="caceres")
+    s.add_argument("--destination", default="merida")
+    s.add_argument("--date", default=(date.today() + timedelta(days=7)).strftime("%d/%m/%Y"))
     s.add_argument("--checks", type=int, default=4)
-    s.add_argument("--niveles", default="300,180,120,90,60,45,30")
-    s.add_argument("--visible", action="store_true")
+    s.add_argument("--levels", default="300,180,120,90,60,45,30")
+    s.add_argument("--visible", action="store_true", help="show the browser window")
     sub.add_parser("doctor", help="check installation and configuration")
     return p
 
@@ -139,32 +139,32 @@ async def _run_monitor(cfg, a):
     log = create_logger(cfg.monitor_log_path)
     avisar = Notifier(log, cfg.telegram_token, cfg.telegram_chat)
     try:
-        await servicio.resolve_stations(a.origen, a.destino)
-        parse_date(a.fecha)
-        encaja, hora_max = parse_hours(a.horas)
-        if a.comprar:
+        await servicio.resolve_stations(a.origin, a.destination)
+        parse_date(a.date)
+        encaja, hora_max = parse_hours(a.hours)
+        if a.buy:
             desc = load_data(servicio.storage.ruta_datos).get("descuento")
             if not desc:
-                raise SystemExit("Con --comprar hace falta el descuento en datos.json (bloque 'descuento'), "
-                                 "porque sin el el total no seria 0 EUR y no compraria nada.")
+                raise SystemExit("--buy requires the discount in data.json (the 'descuento' section); "
+                                 "without it the total would not be EUR 0 and no purchase would be made.")
             log(f"Descuento que se aplicara: tipo {desc.get('type')} al {desc.get('percentage', 100)}%")
     except AlsaError as e:
         await servicio.close()
         raise SystemExit(str(e))
-    intervalo = max(a.cada_seg, pol.suelo_monitoring_s) if a.cada_seg else max(a.cada, 2) * 60
+    intervalo = max(a.interval_seconds, pol.suelo_monitoring_s) if a.interval_seconds else max(a.interval_minutes, 2) * 60
     if intervalo < 120:
         log(f"AVISO: intervalo corto ({intervalo:g} s). Si ves errores o bloqueos espera mas solo y para tras "
-            f"{pol.max_errores_monitoring} fallos seguidos, pero no abuses: prueba antes con 'sondeo'.")
+            f"{pol.max_errores_monitoring} consecutive failures; try 'probe' first.")
     codigo = 1
     try:
         ok, _ = await servicio.session_status()
         log(f"Sesion de Alsa: {'iniciada' if ok else 'NO iniciada'}")
-        if a.comprar and not ok and not a.invitado:
-            raise SystemExit("Con --comprar necesitas la sesion iniciada (python -m cli login), "
-                             "o usa --invitado para comprar como invitado.")
-        log(f"Vigilando {a.origen} -> {a.destino} el {a.fecha} ({a.horas}) cada {intervalo / 60:g} min. "
-            f"Modo: {'COMPRA AUTOMATICA' if a.comprar else 'solo aviso'}. Ctrl+C para parar.")
-        codigo = await monitor_availability(servicio, a.origen, a.destino, a.fecha, encaja, hora_max, a.comprar,
+        if a.buy and not ok and not a.guest:
+            raise SystemExit("--buy requires a signed-in session (python -m cli login), "
+                             "or use --guest to buy as a guest.")
+        log(f"Monitoring {a.origin} -> {a.destination} on {a.date} ({a.hours}) every {intervalo / 60:g} min. "
+            f"Mode: {'AUTOMATIC PURCHASE' if a.buy else 'alerts only'}. Press Ctrl+C to stop.")
+        codigo = await monitor_availability(servicio, a.origin, a.destination, a.date, encaja, hora_max, a.buy,
                                intervalo, avisar, log, pol)
     except KeyboardInterrupt:
         log("Parado por el usuario.")
@@ -184,7 +184,7 @@ async def _run_poll(cfg, a):
     pol = PurchasePolicy()
     cat = StationCatalog.from_file(cfg.stations)
     try:
-        niveles = [int(x) for x in a.niveles.split(",")]
+        niveles = [int(x) for x in a.levels.split(",")]
     except (ValueError, AlsaError) as e:
         raise SystemExit(f"Argumentos no validos: {e}")
     lookup_profile = tempfile.mkdtemp(prefix="alsa_station_lookup_")
@@ -192,7 +192,7 @@ async def _run_poll(cfg, a):
     lookup_service = AlsaService(
         Browser(lookup_profile, lookup_storage, headless=not a.visible), lookup_storage, cat)
     try:
-        o_id, _, d_id, _ = await lookup_service.resolve_stations(a.origen, a.destino)
+        o_id, _, d_id, _ = await lookup_service.resolve_stations(a.origin, a.destination)
     except AlsaError as e:
         raise SystemExit(f"Estaciones no validas: {e}")
     finally:
@@ -201,20 +201,21 @@ async def _run_poll(cfg, a):
     if min(niveles) < pol.suelo_sondeo_s:
         raise SystemExit(f"Por prudencia no bajo de {pol.suelo_sondeo_s} s entre comprobaciones.")
     if sorted(niveles, reverse=True) != niveles:
-        raise SystemExit("Los niveles deben ir de mayor a menor (se va acelerando poco a poco).")
+        raise SystemExit("Probe levels must be in descending order so the interval gradually decreases.")
     perfil = tempfile.mkdtemp(prefix="alsa_sondeo_")  # Fresh profile with no user session or cookies.
     try:
         async with async_playwright() as pw:
             ctx = await pw.chromium.launch_persistent_context(perfil, headless=not a.visible, locale="es-ES",
                                                               timezone_id="Europe/Madrid")
             try:
-                print(f"PollingTests SIN sesion: {a.origen} -> {a.destino} el {a.fecha}. Niveles (s): {niveles}. Ctrl+C para parar.\n")
-                r = await probe_rate_limit(lambda: check_request(ctx, o_id, d_id, a.fecha), niveles, a.checks)
+                print(f"Rate limit probe without a session: {a.origin} -> {a.destination} on {a.date}. "
+                      f"Levels (seconds): {niveles}. Press Ctrl+C to stop.\n")
+                r = await probe_rate_limit(lambda: check_request(ctx, o_id, d_id, a.date), niveles, a.checks)
             finally:
                 await ctx.close()
     finally:
         shutil.rmtree(perfil, ignore_errors=True)
-    print("\nRESULTADO:", summarize_probe(r))
+    print("\nRESULT:", summarize_probe(r))
 
 
 def _run_diagnostics(cfg):
@@ -270,11 +271,11 @@ def main(argv=None):
             asyncio.run(_run_chat(cfg, a.visible))
         elif a.cmd == "login":
             _run_login(cfg, a.terminal)
-        elif a.cmd == "billetes":
+        elif a.cmd == "tickets":
             asyncio.run(_run_tickets(cfg))
-        elif a.cmd == "vigilar":
+        elif a.cmd == "monitor":
             return asyncio.run(_run_monitor(cfg, a))
-        elif a.cmd == "sondeo":
+        elif a.cmd == "probe":
             asyncio.run(_run_poll(cfg, a))
     except KeyboardInterrupt:
         print("\nParado.")
